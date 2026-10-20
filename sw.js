@@ -1,6 +1,6 @@
 /* Offline cache: cache-first for app shell, network update in background. */
-const CACHE = 'vpg-v1';
-const ASSETS = ['./', 'index.html', 'styles.css', 'js/data.js', 'js/app.js', 'manifest.webmanifest', 'assets/hm-logo.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/fonts/fraunces-latin.woff2', 'assets/fonts/manrope-latin.woff2'];
+const CACHE = 'vpg-v2';
+const ASSETS = ['./', 'index.html', 'styles.css', 'js/data.js', 'js/app.js', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

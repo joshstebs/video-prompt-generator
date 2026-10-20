@@ -1,11 +1,9 @@
-@font-face { font-family: 'Fraunces'; src: url('assets/fonts/fraunces-latin.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Manrope'; src: url('assets/fonts/manrope-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
 
 :root {
-  --navy: #102638; --navy-2: #1b3a52; --cream: #faf7f0; --paper: #ffffff; --ink: #1b2430; --muted: #4f5b67;
-  --line: #d9d2c3; --rust: #a3401b; --rust-d: #86330f; --teal: #1d5a66; --ok: #2e6b3a; --warn-bg: #fff4e0; --warn-line: #e3b264;
+  --navy: #1e2430; --navy-2: #2d3544; --cream: #f4f5f7; --paper: #ffffff; --ink: #1c1f26; --muted: #545b67;
+  --line: #d7dae0; --rust: #4338ca; --rust-d: #3730a3; --teal: #3a4fb0; --ok: #2e6b3a; --warn-bg: #fff4e0; --warn-line: #e3b264;
   --radius: 14px; --shadow: 0 1px 2px rgba(16,38,56,.06), 0 6px 24px rgba(16,38,56,.07);
-  --serif: 'Fraunces', Georgia, 'Times New Roman', serif; --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --serif: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
@@ -23,12 +21,12 @@ a:hover { color: var(--navy); }
 .head-in { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .logo { border-radius: 8px; flex: none; }
 .head-in > div { flex: 1 1 220px; min-width: 0; }
-.kicker { margin: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: #d8cfbd; font-weight: 600; }
-h1 { font-family: var(--serif); font-weight: 650; font-size: clamp(1.6rem, 4.6vw, 2.4rem); line-height: 1.1; margin: 2px 0 0; letter-spacing: -.01em; }
+.kicker { margin: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: #c9ced8; font-weight: 600; }
+h1 { font-family: var(--serif); font-weight: 750; font-size: clamp(1.6rem, 4.6vw, 2.4rem); line-height: 1.1; margin: 2px 0 0; letter-spacing: -.01em; }
 .head-nav { margin-left: auto; display: flex; gap: 16px; flex-wrap: wrap; }
 .head-nav a { color: var(--cream); font-weight: 600; font-size: .95rem; }
 .head-nav a:hover { color: #fff; }
-.lede { margin: 12px 0 0; max-width: 62ch; color: #e9e3d6; }
+.lede { margin: 12px 0 0; max-width: 62ch; color: #dde1e8; }
 .lede strong { color: #fff; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 18px; padding-bottom: 18px; }
@@ -38,7 +36,7 @@ h1 { font-family: var(--serif); font-weight: 650; font-size: clamp(1.6rem, 4.6vw
 }
 .out { display: grid; gap: 18px; min-width: 0; }
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; min-width: 0; }
-.h-md { font-family: var(--serif); font-weight: 650; font-size: 1.35rem; margin: 0 0 12px; color: var(--navy); }
+.h-md { font-family: var(--serif); font-weight: 750; font-size: 1.35rem; margin: 0 0 12px; color: var(--navy); }
 .h-sm { font-size: 1rem; font-weight: 700; margin: 18px 0 8px; color: var(--navy); }
 
 /* form */
@@ -93,7 +91,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .model-head small { font-family: var(--sans); font-size: .8rem; color: var(--muted); font-weight: 600; margin-left: 6px; }
 .how { margin: 0 0 10px; font-size: .94rem; background: #f3f6f8; border-radius: 10px; padding: 10px 12px; }
 .row-actions { margin: 0 0 10px; }
-.shot { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0 0 12px; background: #fdfcf9; }
+.shot { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0 0 12px; background: #fafbfc; }
 .shot-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .shot-n { font-weight: 800; color: var(--rust); }
 .shot-role { font-weight: 700; color: var(--navy); }
@@ -113,21 +111,21 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .meta-warn { color: var(--rust-d); }
 .note { font-size: .88rem; color: var(--muted); margin: 6px 0; }
 .settings { margin: 0; display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.settings div { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 10px; padding: 8px 12px; border-top: 1px solid #ece6da; }
+.settings div { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 10px; padding: 8px 12px; border-top: 1px solid #e6e8ec; }
 .settings div:first-child { border-top: 0; }
 .settings dt { font-weight: 700; font-size: .86rem; color: var(--navy); overflow-wrap: anywhere; }
 .settings dd { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .settings div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .tips { margin: 4px 0 8px; padding-left: 18px; font-size: .9rem; }
 .checklist { list-style: none; margin: 0; padding: 0; }
-.checklist li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #ece6da; }
+.checklist li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #e6e8ec; }
 .checklist li:first-child { border-top: 0; }
 .checklist input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--teal); }
 .checklist label { font-size: .93rem; }
 .pill { display: inline-block; background: var(--rust); color: #fff; font-size: .7rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
 .pill-tip { background: var(--teal); }
 .hist { list-style: none; margin: 0 0 10px; padding: 0; }
-.hist li { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; padding: 10px 0; border-top: 1px solid #ece6da; }
+.hist li { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; padding: 10px 0; border-top: 1px solid #e6e8ec; }
 .hist li:first-child { border-top: 0; }
 .hist-main { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
 .hist-meta { font-size: .8rem; color: var(--muted); }

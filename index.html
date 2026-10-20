@@ -1,29 +1,27 @@
 <!doctype html>
-<html lang="en-CA">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Video Prompt Generator: Wan 2.2, LTX-Video, HunyuanVideo</title>
-<meta name="description" content="Free, offline-capable prompt generator for Wan 2.2, LTX-Video and HunyuanVideo promo videos. Shot lists, negative prompts, settings, captions and a rules checklist.">
-<meta name="theme-color" content="#102638">
+<title>Video Prompt Generator</title>
+<meta name="description" content="Free, offline-capable prompt generator for Wan 2.2, LTX-Video and HunyuanVideo. Shot lists, negative prompts and recommended settings for personal creative video projects.">
+<meta name="theme-color" content="#1e2430">
 <meta name="robots" content="noindex">
-<link rel="icon" href="assets/hm-logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-head">
   <div class="wrap head-in">
-    <img src="assets/hm-logo.svg" alt="Harbour &amp; Main" width="44" height="44" class="logo">
+    <img src="assets/icon.svg" alt="" width="40" height="40" class="logo">
     <div>
-      <p class="kicker">Harbour &amp; Main studio tools</p>
       <h1>Video Prompt Generator</h1>
     </div>
     <nav class="head-nav" aria-label="Page sections"><a href="#results">Prompts</a><a href="#historyBox">Saved</a><a href="#about">About &amp; sources</a></nav>
   </div>
-  <div class="wrap"><p class="lede">Prompts tuned for <strong>Wan 2.2</strong>, <strong>LTX-Video</strong> and <strong>HunyuanVideo</strong>, built on the hook → demo → evidence → one-CTA promo arc. It’s free, needs no keys, and works offline once loaded.</p></div>
+  <div class="wrap"><p class="lede">Shot-by-shot prompts for <strong>Wan 2.2</strong>, <strong>LTX-Video</strong> and <strong>HunyuanVideo</strong>, each written the way that model prefers. Free, no keys, and works offline once loaded.</p></div>
 </header>
 
 <main id="main" class="wrap layout">
@@ -31,13 +29,8 @@
     <h2 id="formTitle" class="h-md">1. Describe the video</h2>
 
     <div class="field">
-      <label for="brand">Brand</label>
-      <select id="brand" name="brand"></select>
-    </div>
-    <div id="customFields" class="sub" hidden>
-      <div class="field"><label for="customName">Brand name</label><input id="customName" type="text" autocomplete="organization" placeholder="e.g. Riverside Bakery"></div>
-      <div class="field"><label for="customUrl">Website</label><input id="customUrl" type="text" inputmode="url" placeholder="e.g. riversidebakery.ca"></div>
-      <div class="field"><label for="customWhat">What it sells</label><input id="customWhat" type="text" placeholder="e.g. sourdough and pastries"></div>
+      <label for="project">Project name <span class="hint">(optional, for your history)</span></label>
+      <input id="project" type="text" autocomplete="off" placeholder="e.g. Winter fox short">
     </div>
 
     <fieldset class="field">
@@ -53,13 +46,13 @@
     <fieldset class="field">
       <legend>Mode</legend>
       <div class="seg seg-2">
-        <input type="radio" name="mode" id="mode-i2v" value="i2v"><label for="mode-i2v">Image-to-video <small>(real screenshot, recommended)</small></label>
+        <input type="radio" name="mode" id="mode-i2v" value="i2v"><label for="mode-i2v">Image-to-video <small>(start from your own image)</small></label>
         <input type="radio" name="mode" id="mode-t2v" value="t2v" checked><label for="mode-t2v">Text-to-video</label>
       </div>
     </fieldset>
 
     <div class="grid2">
-      <div class="field"><label for="platform">Platform</label><select id="platform"></select></div>
+      <div class="field"><label for="platform">Aspect / platform</label><select id="platform"></select></div>
       <div class="field"><label for="goal">Video goal</label><select id="goal"></select></div>
       <div class="field"><label for="length">Total length</label><select id="length"></select></div>
       <div class="field"><label for="shots">Number of shots</label>
@@ -68,17 +61,17 @@
 
     <div class="field">
       <label for="subject">Main subject <span class="hint">(who or what, with appearance)</span></label>
-      <input id="subject" type="text" placeholder="e.g. a baker in a flour-dusted apron">
+      <input id="subject" type="text" placeholder="e.g. a fox with a frost-tipped tail">
     </div>
     <div class="field">
       <label for="action">Action <span class="hint">(step by step; separate with “then”)</span></label>
-      <textarea id="action" rows="2" placeholder="e.g. pulls a tray of bread from the oven, then sets it on the counter"></textarea>
+      <textarea id="action" rows="2" placeholder="e.g. trots across the snow, then stops and looks back"></textarea>
     </div>
     <div class="field">
       <label for="scene">Scene <span class="hint">(where, time of day)</span></label>
-      <input id="scene" type="text" placeholder="e.g. a small brick bakery on a main street, early morning">
+      <input id="scene" type="text" placeholder="e.g. a birch forest at first light">
     </div>
-    <p class="hint small">Each brand preset comes with its own shot-by-shot scenes. Edit any of the three fields above to use your own subject in every shot. <button type="button" id="btnReset" class="linkbtn">Reset to brand preset</button></p>
+    <p class="hint small">Each goal starts with an example. Replace it with your own idea; every shot is built from these three fields. <button type="button" id="btnReset" class="linkbtn">Restore the example</button></p>
 
     <div class="grid2">
       <div class="field"><label for="style">Style</label><select id="style"></select></div>
@@ -122,13 +115,13 @@
     </section>
 
     <section class="card" aria-labelledby="kitTitle">
-      <h2 id="kitTitle" class="h-md">3. Edit kit: captions, text &amp; CTA</h2>
-      <p class="note">AI video models render on-screen text and logos poorly. Generate clean footage, then add every word, caption and logo in your editor.</p>
+      <h2 id="kitTitle" class="h-md">3. Editing notes</h2>
+      <p class="note">Video models render on-screen text and logos poorly. Generate clean footage, then add titles and captions in your editor.</p>
       <div id="editKit"></div>
     </section>
 
     <section class="card" aria-labelledby="ckTitle">
-      <h2 id="ckTitle" class="h-md">4. Rules checklist</h2>
+      <h2 id="ckTitle" class="h-md">4. Before you render</h2>
       <ul id="checklist" class="checklist"></ul>
     </section>
 
@@ -141,7 +134,7 @@
 
 <section id="about" class="wrap card about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle" class="h-md">About, sources &amp; honest notes</h2>
-  <p>This tool runs entirely in your browser. There are no servers, accounts, API keys or tracking. History is saved only on this device (localStorage). The model guidance below comes from each model’s official README, model code and prompt guides, as checked on 19 Oct 2026. Where something wasn’t documented, the notes say so.</p>
+  <p>A personal tool for creative video experiments. It runs entirely in your browser, with no servers, accounts, API keys or tracking. History is saved only on this device (localStorage). The model guidance below comes from each model’s official README, model code and prompt guides, as checked on 19 Oct 2026. Where something wasn’t documented, the notes say so.</p>
 
   <h3 id="about-wan" class="h-sm">Wan 2.2 (Alibaba)</h3>
   <ul>
@@ -166,24 +159,19 @@
     <li><strong>Image-to-video:</strong> subject motion + scene motion + [camera]. Keep it concise, because overly detailed prompts can cause unnecessary transitions. Up to 720p and 129 frames (≈5 s). Use --i2v-stability with flow-shift 7 for stable motion, or flow-shift 17 without it for dynamic motion. <em>Source: <a href="https://github.com/Tencent-Hunyuan/HunyuanVideo-I2V">HunyuanVideo-I2V README</a>.</em></li>
     <li><strong>Settings:</strong> the original 13B model renders 720×1280, 1280×720, 960×960 or 832×1104 (and 540p equivalents) at 129 frames, 50 steps, embedded CFG 6.0, flow-shift 7.0 with --flow-reverse. Version 1.5 runs at 480p/720p in 16:9, 4:3, 1:1, 3:4 or 9:16, with 121 frames by default, CFG 6, and flow shift 5 (480p), 9 (720p T2V) or 7 (720p I2V). <em>Sources: <a href="https://github.com/Tencent-Hunyuan/HunyuanVideo">HunyuanVideo README</a>, <a href="https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5">HunyuanVideo-1.5 README</a>.</em></li>
     <li><strong>Negative prompt:</strong> the original model’s default negative prompt only applies when --cfg-scale is above 1 (the default is 1.0), and 1.5 defaults to an empty negative. <em>Source: <a href="https://github.com/Tencent-Hunyuan/HunyuanVideo/blob/main/hyvideo/constants.py">hyvideo/constants.py</a> + inference.py.</em> <strong>Not sure:</strong> whether 1.5’s CFG-distilled checkpoints ignore negatives entirely.</li>
-    <li>HunyuanVideo 1.5 advertises in-video text rendering (text in double quotes). This tool still keeps text out of prompts so brand names and prices are never misspelled.</li>
+    <li>HunyuanVideo 1.5 advertises in-video text rendering (text in double quotes). This tool still keeps text out of prompts, because exact spelling is not guaranteed.</li>
   </ul>
 
-  <h3 class="h-sm">Promo structure</h3>
-  <p>The hook-in-3-seconds rule, the hook → demo/problem → evidence → one-CTA arc, the 9:16 master, safe zones, caption lengths and hashtag counts all come from Josh’s <em>Promo Video Playbook</em> (researched 2 Oct 2026). Its performance figures are directional claims, not guarantees. Platform specs change, so check each platform’s current guidance before relying on them. The playbook doesn’t cover X.</p>
-
-  <h3 class="h-sm">Standing creative rules</h3>
+  <h3 class="h-sm">General tips</h3>
   <ul>
-    <li>Use the official <a href="https://harbourandmain.com/assets/logo.svg">Harbour &amp; Main logo</a> only, and never the H&amp;M clothing company’s logo.</li>
-    <li>No personal photos or footage of Josh in promos.</li>
-    <li>Prefer real product or site screenshots (image-to-video) over invented UI.</li>
-    <li>No fake reviews, ratings, prices or scarcity. Fill each [verified …] placeholder with a checked fact.</li>
-    <li>BorderStar materials must keep the note “Not affiliated with or endorsed by the CBSA.”</li>
+    <li>Models render on-screen text, logos and exact lip sync unreliably, so add those in editing.</li>
+    <li>One clip is one continuous shot. Build sequences from several short clips.</li>
+    <li>Each clip is about 4–5 seconds at the default settings.</li>
   </ul>
-  <p class="note">Prompt wording is assembled by rules in this page’s JavaScript, not by an AI. Read each prompt before you render, and adjust it to your shot.</p>
+  <p class="note">The prompt wording is assembled by rules in this page’s JavaScript, not by an AI. Read each prompt before you render and adjust it to your shot.</p>
 </section>
 
-<footer class="wrap foot"><p>Made for Josh Stebs · Harbour &amp; Main · <a href="https://harbourandmain.com">harbourandmain.com</a></p></footer>
+<footer class="wrap foot"><p>Video Prompt Generator · runs locally in your browser</p></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>

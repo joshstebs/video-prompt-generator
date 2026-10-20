@@ -7,8 +7,10 @@
   const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   const words = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
   const clean = (s) => s.replace(/\s+/g, ' ').replace(/\s+([.,;:])/g, '$1').replace(/\.\.+/g, '.').replace(/,\./g, '.').trim();
-  const LS_HIST = 'vpg.history.v1';
-  const LS_LAST = 'vpg.last.v1';
+  const LS_HIST = 'vpg2.history';
+  const LS_LAST = 'vpg2.last';
+  // Old keys from the first version are no longer used; remove them.
+  try { ['vpg.history.v1', 'vpg.last.v1'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
 
   /* ---------- Model knowledge (see SOURCES in data.js) ---------- */
   const MODELS = {
@@ -46,10 +48,7 @@
     add: 'text, watermark, logo, subtitles'
   };
 
-  const CAM_ALT = {
-    hook: ['push', 'handheld', 'orbit'], problem: ['panRight', 'static', 'track'], demo: ['push', 'orbit', 'track'],
-    detail: ['static', 'push', 'tiltUp'], evidence: ['pull', 'track', 'crane'], cta: ['static', 'push', 'crane']
-  };
+  const CAM_ROTATE = ['push', 'track', 'orbit', 'static', 'pull', 'handheld', 'crane', 'panRight', 'tiltUp', 'panLeft'];
 
   /* ---------- State ---------- */
   let variation = 0;
@@ -57,51 +56,42 @@
   let activeTab = 'wan';
 
   const F = {};
-  function bindForm() {
-    ['brand', 'customName', 'customUrl', 'customWhat', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar']
-      .forEach((id) => { F[id] = document.getElementById(id); });
-  }
+  const FIELDS = ['project', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar'];
+  function bindForm() { FIELDS.forEach((id) => { F[id] = document.getElementById(id); }); }
   const radio = (name) => ($(`input[name="${name}"]:checked`) || {}).value;
-
-  function fillSelect(sel, obj, labelKey = 'label') {
-    sel.innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${esc(v[labelKey] || v.name)}</option>`).join('');
-  }
+  function fillSelect(sel, obj) { sel.innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join(''); }
 
   function readInputs() {
-    return {
-      brand: F.brand.value, customName: F.customName.value.trim(), customUrl: F.customUrl.value.trim(), customWhat: F.customWhat.value.trim(),
-      model: radio('model'), mode: radio('mode'), platform: F.platform.value, goal: F.goal.value,
-      length: +F.length.value, shots: F.shots.value, subject: F.subject.value.trim(), action: F.action.value.trim(), scene: F.scene.value.trim(),
-      style: F.style.value, camera: F.camera.value, light: F.light.value, mood: F.mood.value,
-      wanVar: F.wanVar.value, wanRes: F.wanRes.value, ltxVar: F.ltxVar.value, hyVar: F.hyVar.value, variation
-    };
+    const o = { model: radio('model'), mode: radio('mode'), variation };
+    FIELDS.forEach((k) => { o[k] = F[k].value.trim(); });
+    o.length = +o.length;
+    return o;
   }
   function writeInputs(s) {
-    Object.keys(F).forEach((k) => { if (s[k] !== undefined && F[k]) F[k].value = s[k]; });
+    FIELDS.forEach((k) => { if (s[k] !== undefined && F[k] && (F[k].tagName !== 'SELECT' || $(`option[value="${s[k]}"]`, F[k]))) F[k].value = s[k]; });
     ['model', 'mode'].forEach((n) => { const r = $(`input[name="${n}"][value="${s[n]}"]`); if (r) r.checked = true; });
     variation = s.variation || 0;
-    toggleCustom();
   }
 
   /* ---------- Helpers for prompt assembly ---------- */
-  const PREP = /^(in|on|at|inside|just|aboard|beside|by|near|under|along|with|over|across|through|behind|outside)\b/i;
+  const PREP = /^(in|on|at|inside|just|aboard|beside|by|near|under|along|with|over|across|through|behind|outside|against|above|below|amid|among)\b/i;
   function sceneClause(scene) {
     if (!scene) return '';
     if (PREP.test(scene)) return scene;
-    if (/\bdesk\b/i.test(scene.split(',')[0]) && !/room/i.test(scene.split(',')[0])) return 'at ' + scene;
     return 'in ' + scene;
   }
   function headNoun(subject) {
-    let s = subject.replace(/^(a|an|the|two|three)\s+/i, '');
-    s = s.split(/\s+(in|with|on|beside|at|behind|holding|wearing|surrounded|near|under|of|leaning|sitting|standing|closing)\s+/i)[0];
+    let s = subject.replace(/^(a|an|the|two|three|some)\s+/i, '');
+    s = s.split(/\s+(in|with|on|beside|at|behind|holding|wearing|surrounded|near|under|of|leaning|sitting|standing|carrying)\s+/i)[0];
     return s;
   }
+  const CONT = /^(while|as|and|with)\b/i;
   function joinSteps(steps, style) {
     if (!steps.length) return '';
     let out = steps[0];
     for (let i = 1; i < steps.length; i++) {
       const s = steps[i];
-      if (/^(while|as|and)\b/i.test(s)) out += ' ' + s;
+      if (CONT.test(s)) out += ' ' + s;
       else if (style === 'hy') out += (i === steps.length - 1 && steps.length > 2 ? ', and finally ' : ', then ') + s;
       else out += ', then ' + s;
     }
@@ -110,77 +100,57 @@
   function splitAction(a) {
     return a.split(/\s*(?:,\s*and then|,\s*then|;\s*|\s+and then\s+|\s+then\s+)\s*/i).map((x) => x.trim()).filter(Boolean);
   }
-  const looksPerson = (s) => /\b(person|man|woman|owner|student|angler|broker|customer|people|plumber|worker|chef|baker|barista|staff|he|she|they|team|family|kid|child|teacher|client|mechanic|stylist|couple)\b/i.test(s);
-
-  function brandOf(inp) {
-    const b = BRANDS[inp.brand];
-    if (inp.brand !== 'custom') return b;
-    return Object.assign({}, b, { name: inp.customName || 'Your brand', url: inp.customUrl || '[your URL]', what: inp.customWhat || '[what you sell]', cta: `[One clear CTA] — ${inp.customUrl || '[your URL]'}` });
-  }
+  const looksPerson = (s) => /\b(person|man|woman|girl|boy|guitarist|singer|dancer|traveller|traveler|fisherman|student|people|worker|chef|he|she|they|family|kid|child|teacher|couple|old|elderly|young|musician|drummer|rider|runner|skater|surfer|hiker|knight|astronaut|detective|warrior|witch|wizard|friend|grandmother|grandfather)\b/i.test(s);
+  const BG = { abstract: 'faint particles drift slowly', nature: 'leaves and grasses sway gently', music: 'lights pulse softly', default: 'light shifts subtly and the air moves gently' };
+  const CUE_BEATS = new Set(['character', 'turn', 'portrait', 'reveal', 'hook', 'resolution']);
 
   /* Build the beat list (one per shot). */
-  function planShots(inp, brand) {
+  function planShots(inp) {
     const goal = GOALS[inp.goal];
-    let n = inp.shots === 'auto' ? Math.max(1, Math.min(6, Math.round(inp.length / 5))) : +inp.shots;
-    let arc = goal.arc.slice();
+    const n = inp.shots === 'auto' ? Math.max(1, Math.min(6, Math.round(inp.length / 5))) : +inp.shots;
+    const arc = goal.arc.slice();
     let list;
     if (n >= arc.length) {
       list = arc.slice();
-      const extras = ['demo', 'detail', 'demo'];
+      const extras = arc.filter((b) => !goal.min.includes(b));
       let i = 0;
-      while (list.length < n) { list.splice(list.length - 1 - (list.includes('evidence') ? 1 : 0), 0, extras[i++ % extras.length]); }
+      while (list.length < n) list.splice(list.length - 1, 0, extras.length ? extras[i++ % extras.length] : arc[1 % arc.length]);
     } else if (n === 1) {
-      list = [inp.goal === 'problem' ? 'problem' : inp.goal === 'testimonial' ? 'evidence' : 'hook'];
+      list = [goal.min[goal.min.length > 2 ? 1 : 0]];
     } else {
       const keep = new Set(goal.min.slice(0, n));
       for (const b of arc) { if (keep.size >= n) break; keep.add(b); }
       list = arc.filter((b) => keep.has(b));
-      if (list[0] !== 'hook' && n >= 3 && !keep.has('hook')) list[0] = list[0];
     }
-    // timecodes
-    const L = inp.length; const k = list.length;
-    const hookLen = Math.min(3, L / k); const ctaLen = list[k - 1] === 'cta' && k > 1 ? Math.min(3, L / k) : 0;
-    const restCount = k - 1 - (ctaLen ? 1 : 0);
-    const rest = restCount > 0 ? (L - hookLen - ctaLen) / restCount : 0;
-    let t = 0;
-    const custom = inp.brand === 'custom' || isCustomised(inp, brand);
-    return list.map((beat, i) => {
-      const dur = i === 0 ? (k === 1 ? L : hookLen) : (i === k - 1 && ctaLen ? ctaLen : rest);
-      const start = t; t += dur;
-      const vis = custom ? customVisual(beat, inp) : Object.assign({}, brand.beats[beat]);
-      return { beat, start, end: t, vis };
-    });
+    const L = inp.length; const k = list.length; const d = L / k;
+    return list.map((beat, i) => ({ beat, start: i * d, end: (i + 1) * d, vis: visual(beat, inp) }));
   }
-  function isCustomised(inp, brand) {
-    const d = brand.defaults;
-    return !!(inp.subject || inp.action || inp.scene) && !(inp.subject === d.subject && inp.action === d.action && inp.scene === d.scene);
-  }
-  function customVisual(beat, inp) {
-    const subject = inp.subject || '[main subject, with appearance details]';
-    const scene = inp.scene || '[where it happens]';
-    const acts = splitAction(inp.action || '[what happens, step by step]');
+
+  function visual(beat, inp) {
+    const g = GOALS[inp.goal];
+    const subject = inp.subject || g.ex.subject;
+    const scene = inp.scene || g.ex.scene;
+    const acts = splitAction(inp.action || g.ex.action);
     const person = looksPerson(subject);
-    const first = acts[0]; const last = acts[acts.length - 1];
-    const map = {
-      hook: { steps: [last], focus: 'the key moment' },
-      problem: { steps: [person ? 'stops mid-task and frowns, shoulders tense' : 'sits unused and unnoticed', 'while the surroundings stay busy'], focus: 'the problem', edit: true },
-      demo: { steps: acts, focus: 'the product in use' },
-      detail: { steps: [first + ', seen in fine detail'], focus: 'the hands and product details' },
-      evidence: { steps: [last, 'as the finished result is clearly visible'], focus: 'the result' },
-      cta: { steps: ['settles into a calm, still moment'], focus: 'the scene', sceneExtra: ', with clean empty space in the upper third of the frame' }
-    };
-    const m = map[beat] || map.demo;
-    return { subject, person, steps: m.steps, scene: scene + (m.sceneExtra || ''), bg: beat === 'cta' ? 'light shifts very slightly across the scene' : 'subtle natural movement continues, such as light shifting and people passing', focus: m.focus, edit: !!m.edit, src: 'a real photo, screenshot or screen recording that shows ' + subject };
+    const B = BEATS[beat];
+    let steps;
+    if (B.use === 'all') steps = acts.slice();
+    else if (B.use === 'last') steps = [acts[acts.length - 1]];
+    else if (B.use === 'middle') steps = [acts[Math.floor(acts.length / 2)]];
+    else if (B.use === 'none') steps = [person ? 'holds a quiet expression, eyes shifting slightly' : 'stays still with subtle movement'];
+    else steps = [acts[0]];
+    if (B.add) steps.push(B.add);
+    return { subject, scene, person, steps, bg: BG[inp.goal] || BG.default, focus: B.focus, src: 'your own still image (photo, render or AI image) showing ' + subject };
   }
+  const wantCue = (v, shot) => v.person && CUE_BEATS.has(shot.beat) && !/smil|grin|laugh|frown|cry/i.test(v.steps.join(' '));
 
   function camFor(inp, beat, i) {
-    let key = inp.camera;
-    if (key === 'auto') { const alts = CAM_ALT[beat] || ['static']; key = alts[(variation + i) % alts.length]; if (variation === 0) key = BEATS[beat].camAuto; }
-    return key;
+    if (inp.camera !== 'auto') return inp.camera;
+    const base = BEATS[beat].camAuto;
+    if (variation === 0) return base;
+    return CAM_ROTATE[(CAM_ROTATE.indexOf(base) + variation + i) % CAM_ROTATE.length];
   }
   const camText = (key, model, focus) => (CAMERAS[key][model] || '').replace(/\{f\}/g, focus || 'the subject');
-
-  const wantCue = (v, shot) => v.person && (shot.beat === 'evidence' || shot.beat === 'hook') && !/smil|grin|laugh/i.test(v.steps.join(' '));
 
   /* ---------- Per-model prompt builders ---------- */
   function buildWan(shot, inp, i) {
@@ -189,21 +159,18 @@
     const steps = v.steps.slice();
     if (wantCue(v, shot)) steps.push('and ' + M.cue);
     if (inp.mode === 'i2v') {
-      const who = 'The ' + headNoun(v.subject);
-      let p = `${who} ${joinSteps(steps)}.`;
-      if (v.bg) p += ` ${cap(v.bg)}.`;
+      let p = `The ${headNoun(v.subject)} ${joinSteps(steps)}.`;
+      if (v.bg) p += ` ${cap(v.bg)} in the background.`;
       p += ' ' + camText(camKey, 'wan', v.focus);
       return clean(p);
     }
-    const tags = [];
-    if (!S.nonReal) { tags.push(BEATS[shot.beat].size); Lt.wan.slice(0, 2).forEach((t) => tags.push(t)); if (!tags.includes(M.wan)) tags.push(M.wan); }
-    else tags.push(BEATS[shot.beat].size);
+    const tags = [BEATS[shot.beat].size];
+    if (!S.nonReal) { Lt.wan.slice(0, 2).forEach((t) => tags.push(t)); tags.push(M.wan); }
     const t4 = Array.from(new Set(tags)).slice(0, 4);
     let p = `${S.wan}. ${t4.join(', ')}. ${cap(v.subject)}, ${sceneClause(v.scene)}, ${joinSteps(steps)}.`;
     if (v.bg) p += ` In the background, ${v.bg}.`;
     if (!S.nonReal) p += ` ${Lt.ltx}.`;
     p += ' ' + camText(camKey, 'wan', v.focus);
-    if (t4.indexOf('Center composition') < 0 && shot.beat === 'cta') p += ' Center composition.';
     return clean(p);
   }
 
@@ -213,23 +180,23 @@
     const steps = v.steps.slice();
     if (wantCue(v, shot)) steps.push('and ' + M.cue);
     const groups = [];
-    steps.forEach((s) => { if (groups.length && /^(while|as)\b/i.test(s)) groups[groups.length - 1] += ' ' + s; else groups.push(s.replace(/^and\s+/i, '')); });
-    const main = groups[0]; const restSteps = groups.slice(1);
+    steps.forEach((s) => { if (groups.length && /^(while|as|with)\b/i.test(s)) groups[groups.length - 1] += ' ' + s; else groups.push(s.replace(/^and\s+/i, '')); });
+    const main = groups[0]; const rest = groups.slice(1);
     const who = 'the ' + headNoun(v.subject);
     let p;
     if (inp.mode === 'i2v') {
       p = `${cap(who)} ${main}.`;
-      if (restSteps.length) p += ` ${restSteps.map((s) => 'Then ' + who + ' ' + s).join('. ')}.`;
-      if (v.bg) p += ` ${cap(v.bg)}.`;
+      if (rest.length) p += ` ${rest.map((s) => 'Then ' + who + ' ' + s).join('. ')}.`;
+      if (v.bg) p += ` In the background, ${v.bg}.`;
       p += ` ${camText(camKey, 'ltx', v.focus)} The shot stays one continuous take, with the lighting and colours consistent from start to finish.`;
     } else {
       p = `${cap(v.subject)} ${main} ${sceneClause(v.scene)}.`;
-      if (restSteps.length) p += ` ${restSteps.map((s) => 'Then ' + who + ' ' + s).join('. ')}.`;
+      if (rest.length) p += ` ${rest.map((s) => 'Then ' + who + ' ' + s).join('. ')}.`;
       if (v.bg) p += ` In the background, ${v.bg}.`;
-      p += ` The scene has a ${S.ltx}.`;
+      p += ` The scene has ${/^[aeiou]/i.test(S.ltx) ? "an" : "a"} ${S.ltx}.`;
       p += ` The shot is ${BEATS[shot.beat].sizeLtx} at eye level. ${camText(camKey, 'ltx', v.focus)}`;
       p += ` ${Lt.ltx}; ${M.ltx} throughout.`;
-      if (shot.beat === 'hook') p += ' The action starts immediately, with no slow build-up.';
+      if (shot.beat === 'hook' || shot.beat === 'opener') p += ' The action starts immediately, with no slow build-up.';
     }
     return clean(p);
   }
@@ -239,11 +206,11 @@
     const camKey = camFor(inp, shot.beat, i);
     const steps = v.steps.slice();
     if (wantCue(v, shot)) steps.push(M.cue);
-    const mainCount = steps.filter((s) => !/^(while|as|and)\b/i.test(s)).length;
+    const mainCount = steps.filter((s) => !CONT.test(s)).length;
     const seq = mainCount > 1 ? 'first ' + joinSteps(steps, 'hy') : joinSteps(steps, 'hy');
     if (inp.mode === 'i2v') {
       let p = `The ${headNoun(v.subject)} ${seq}.`;
-      if (v.bg) p += ` ${cap(v.bg)}.`;
+      if (v.bg) p += ` In the background, ${v.bg}.`;
       p += ' ' + camText(camKey, 'hy', v.focus);
       return clean(p);
     }
@@ -364,73 +331,45 @@
     };
   }
 
-  /* ---------- Edit kit, checklist, warnings ---------- */
-  function onScreen(beat, brand, inp) {
-    const h = brand.hooks[variation % brand.hooks.length];
-    return {
-      hook: h,
-      problem: '[The problem in 3–5 words]',
-      demo: `${brand.name}: [what it does — verified feature, 3–6 words]`,
-      detail: '[One concrete benefit]',
-      evidence: inp.goal === 'testimonial' ? '“[Real customer quote, with permission]” — [Name, Business]' : '[Verified result or real customer quote]',
-      cta: brand.cta + (brand.disclaimer ? ` · ${brand.disclaimer}` : '')
-    }[beat];
-  }
-
-  function warnings(inp, brand) {
+  /* ---------- Tips, checklist, warnings ---------- */
+  function warnings(inp) {
     const w = [];
-    const txt = `${inp.subject} ${inp.action} ${inp.scene} ${inp.customName}`.toLowerCase();
-    if (/\bh\s*&\s*m\b|h and m|hennes/.test(txt)) w.push('Your text mentions “H&M”. Video models may draw the H&M clothing company’s logo. Don’t put logos in prompts; add the official Harbour & Main logo in editing.');
-    if (/\bjosh\b|stebs/.test(txt)) w.push('Don’t use personal photos or footage of Josh in promos. Describe a generic person or show the product instead.');
-    if (/\b(review|rating|stars?|5-star|five star|testimonial)\b/.test(txt)) w.push('Reviews and ratings must be real and verified. Never generate fake reviewers or star ratings.');
-    if (/\$\s?\d|\bprice|per month|\/month|\bfree\b/.test(txt)) w.push('Prices and offers belong in editing as verified text, not in the prompt. Leave a [verified price] placeholder.');
-    if (/only \d+ left|limited time|last chance|selling out|hurry/.test(txt)) w.push('Use scarcity or urgency only if it is true.');
-    if (/\b(logo|text|caption|title|words?|sign that says|reads)\b/.test(txt)) w.push('AI video models render text and logos poorly. Add them in editing.');
-    if (/\bcbsa\b|border services|customs officer|uniform/.test(txt)) w.push('Don’t show CBSA logos, uniforms or official signage. BorderStar materials must say “Not affiliated with or endorsed by the CBSA.”');
-    if (inp.mode === 't2v' && ['hm', 'fishai', 'syllabiq', 'receptionist', 'borderstar'].includes(inp.brand) && ['demo', 'explainer'].includes(inp.goal)) w.push('This is a product demo in text-to-video mode. The model will invent UI. For product screens, switch to image-to-video with a real screenshot, or use a real screen recording.');
-    if (inp.goal === 'testimonial') w.push('For testimonial-style videos, use real, permissioned customer quotes. Don’t present AI-generated people as real customers; use them as illustrative B-roll only.');
+    const txt = `${inp.subject} ${inp.action} ${inp.scene}`.toLowerCase();
+    if (/\b(logo|text|caption|title|subtitle|words?|letters|sign that says|reads|written)\b/.test(txt)) w.push('Video models render text and logos unreliably. Leave words out of the prompt and add titles or captions in your editor.');
+    if (/\b(cut to|then cut|scene changes?|next scene|jump cut)\b/.test(txt)) w.push('One clip is one continuous shot. Put each cut in its own shot rather than inside one prompt.');
+    if (/\b(says|saying|speaks|sings the words|lip.?sync)\b/.test(txt)) w.push('Lip sync to exact words is unreliable in these models. Add dialogue or vocals in editing.');
     return w;
   }
 
-  function checklist(inp, brand) {
+  function checklist(inp) {
     const c = [
-      ['Hook lands in the first 3 seconds: result or problem first. No logo or intro card.', 'must'],
-      ['The arc runs hook → demo/problem → evidence → ONE call to action.', 'must'],
-      ['The master is 9:16 vertical (1080×1920), re-edited for each platform rather than just re-uploaded.', 'must'],
-      ['All on-screen text, captions and the logo are added in editing, not generated by the model.', 'must'],
-      ['Captions are readable on mute, sit in the middle third and stay clear of platform UI (top ~14%, bottom ~20–35%, ~6% sides).', 'must'],
-      ['Real product or site screenshots (image-to-video) or real screen recordings are used instead of invented UI.', 'must'],
-      ['No fake reviews, ratings, prices or scarcity. Every [verified …] placeholder is filled with a checked fact.', 'must'],
-      ['No personal photos or footage of Josh.', 'must'],
-      ['Music and assets are cleared for commercial use (TikTok business accounts: Commercial Music Library).', 'tip'],
-      ['Checked on a phone with the sound on and off.', 'tip'],
-      ['The landing page delivers what the video promises.', 'tip'],
-      ['Test 3–5 hooks, then check retention at 3 s and 10 s.', 'tip']
+      'Add titles, captions and any words in your editor. The models render text poorly.',
+      'Keep one continuous action per clip and make cuts between clips.',
+      'Simple, physically plausible motion is more reliable than chaotic action.',
+      'Save the seed of any take you like so you can recreate it.',
+      'Check the aspect ratio and resolution before a long batch.',
+      'Each clip is about 4–5 s. Trim to the timecodes and cut on movement.',
+      'Use music, footage and images you have the rights to use.',
+      'Don’t generate a real person’s likeness without their consent.'
     ];
-    if (inp.brand === 'hm' || inp.brand === 'receptionist' || inp.brand === 'fishai') c.splice(3, 0, ['Only the official Harbour & Main logo (harbourandmain.com/assets/logo.svg) is used. Never the H&M clothing company’s logo.', 'must']);
-    if (inp.brand === 'borderstar') c.splice(3, 0, ['“Not affiliated with or endorsed by the CBSA.” is on screen and in the post caption.', 'must']);
-    brand.rules.forEach((r) => { if (!c.some((x) => x[0] === r)) c.push([r, 'must']); });
+    if (inp.mode === 'i2v') c.splice(1, 0, 'Image-to-video starts from your image, so crop it to the target aspect ratio first. For multi-shot sequences, try the last frame of one clip as the start image of the next.');
+    if (inp.goal === 'social') c.push('For social feeds, the first 1–3 seconds decide whether people keep watching, so lead with the most striking moment.');
     return c;
   }
 
   /* ---------- Generate ---------- */
   function generate() {
     const inp = readInputs();
-    const brand = brandOf(inp);
     const plat = PLATFORMS[inp.platform];
-    const shots = planShots(inp, brand);
+    const shots = planShots(inp);
     const models = inp.model === 'all' ? ['wan', 'ltx', 'hy'] : [inp.model];
-    const out = { inp, brand, plat, shots, models, per: {} };
+    const out = { inp, plat, shots, models, per: {} };
     models.forEach((m) => {
       const fn = { wan: buildWan, ltx: buildLtx, hy: buildHy }[m];
-      out.per[m] = {
-        prompts: shots.map((s, i) => fn(s, inp, i)),
-        neg: negFor(m, inp),
-        settings: { wan: wanSettings, ltx: ltxSettings, hy: hySettings }[m](inp)
-      };
+      out.per[m] = { prompts: shots.map((s, i) => fn(s, inp, i)), neg: negFor(m, inp), settings: { wan: wanSettings, ltx: ltxSettings, hy: hySettings }[m](inp) };
     });
-    out.warn = warnings(inp, brand);
-    out.check = checklist(inp, brand);
+    out.warn = warnings(inp);
+    out.check = checklist(inp);
     lastResult = out;
     if (!models.includes(activeTab)) activeTab = models[0];
     render(out);
@@ -448,13 +387,12 @@
 
   function render(o) {
     copyId = 0;
-    const { inp, brand, plat, shots, models } = o;
+    const { inp, plat, shots, models } = o;
     const modeLbl = inp.mode === 'i2v' ? 'Image-to-video' : 'Text-to-video';
-    $('#summary').innerHTML = `<span>${esc(brand.name)}</span><span>${esc(plat.label)}</span><span>${esc(GOALS[inp.goal].label)}</span><span>${inp.length} s · ${shots.length} shot${shots.length > 1 ? 's' : ''}</span><span>${modeLbl}</span>`;
+    $('#summary').innerHTML = `${inp.project ? `<span>${esc(inp.project)}</span>` : ''}<span>${esc(GOALS[inp.goal].label)}</span><span>${esc(plat.aspect)}</span><span>${inp.length} s · ${shots.length} shot${shots.length > 1 ? 's' : ''}</span><span>${modeLbl}</span>`;
     $('#warnings').innerHTML = o.warn.length ? `<h3 class="h-sm">Heads-up</h3><ul>${o.warn.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
     $('#warnings').hidden = !o.warn.length;
 
-    // tabs
     const tabs = $('#modelTabs');
     tabs.hidden = models.length < 2;
     tabs.innerHTML = models.map((m) => `<button type="button" role="tab" id="tab-${m}" aria-controls="panel-${m}" aria-selected="${m === activeTab}" tabindex="${m === activeTab ? 0 : -1}" data-tab="${m}">${MODELS[m].name}</button>`).join('');
@@ -467,11 +405,10 @@
         const ok = wc <= limit[1] && wc >= limit[0];
         return `<article class="shot">
           <header class="shot-h"><span class="shot-n">Shot ${i + 1}</span><span class="shot-role">${esc(BEATS[s.beat].label)}</span><span class="shot-t">${fmtT(s.start)}–${fmtT(s.end)} s</span></header>
-          <p class="shot-job">${esc(BEATS[s.beat].job)}${s.vis.edit ? ' <strong>Edit this prompt to show your customer’s specific problem.</strong>' : ''}</p>
-          ${inp.mode === 'i2v' ? `<p class="shot-src"><strong>Source image:</strong> ${esc(s.vis.src)}</p>` : ''}
+          <p class="shot-job">${esc(BEATS[s.beat].job)}</p>
+          ${inp.mode === 'i2v' ? `<p class="shot-src"><strong>Start image:</strong> ${esc(s.vis.src)}</p>` : ''}
           ${copyBlock(p, `${M.name} prompt, shot ${i + 1}`)}
           <p class="meta ${ok ? '' : 'meta-warn'}">${wc} words ${ok ? '✓' : '— outside the guide’s range'} (guide: ${limit[0] ? limit[0] + '–' : '≤ '}${limit[1]}${m === 'hy' && inp.mode === 'i2v' ? ', “concise”' : ''})</p>
-          <p class="shot-text"><strong>On-screen text (add in editing):</strong> ${esc(onScreen(s.beat, brand, inp))}</p>
         </article>`;
       }).join('');
       const all = shots.map((s, i) => `Shot ${i + 1} — ${BEATS[s.beat].label} (${fmtT(s.start)}–${fmtT(s.end)} s)\n${r.prompts[i]}`).join('\n\n');
@@ -492,24 +429,14 @@
       </section>`;
     }).join('');
 
-    // edit kit
-    const hook = brand.hooks[variation % brand.hooks.length];
-    const vo = brand.vo[variation % brand.vo.length];
-    let caption = `${hook} ${brand.cta}`;
-    if (brand.disclaimer) caption += ` ${brand.disclaimer}`;
-    const tags = brand.tags.slice(0, /1–2/.test(plat.tags) ? 2 : 5).join(' ');
-    const lines = shots.map((s, i) => `${fmtT(s.start)}–${fmtT(s.end)} s  ${onScreen(s.beat, brand, inp)}`).join('\n');
+    const list = shots.map((s, i) => `${i + 1}. ${fmtT(s.start)}–${fmtT(s.end)} s  ${BEATS[s.beat].label}: ${BEATS[s.beat].job}`).join('\n');
     $('#editKit').innerHTML = `
-      ${copyBlock(hook, 'Text hook (2–6 bold words, upper-middle of frame)')}
-      ${copyBlock(vo, 'Spoken first line (start mid-thought)')}
-      ${copyBlock(lines, 'On-screen text by shot')}
-      ${copyBlock(brand.cta + (brand.disclaimer ? '\n' + brand.disclaimer : ''), 'Call to action (one only)')}
-      ${copyBlock(caption + '\n' + tags, `Post caption (${caption.length} chars; aim ≤ ${plat.captionMax}) + hashtags`)}
-      <p class="note"><strong>${esc(plat.label)}:</strong> ${esc(plat.len)} · ${esc(plat.tags)}.</p>
-      <ul class="tips">${plat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
-      <p class="note">Each AI clip is about 4–5 s. Trim to the timecodes above, cut on action, and burn in captions. Add the logo and CTA on the final plate in your editor.${inp.brand === 'hm' ? ` Official logo: <a href="${HM_LOGO_URL}">${HM_LOGO_URL}</a>` : ''}</p>`;
+      ${copyBlock(list, 'Shot list with timecodes')}
+      ${inp.goal === 'social' ? copyBlock('[Optional 2–6 word text overlay for the first seconds]\n[Short caption for the post]', 'Optional text overlay and caption (add in your editor)') : ''}
+      <p class="note"><strong>${esc(plat.label)}:</strong></p>
+      <ul class="tips">${plat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
 
-    $('#checklist').innerHTML = o.check.map(([t, lvl], i) => `<li><input type="checkbox" id="ck${i}"><label for="ck${i}">${lvl === 'must' ? '<span class="pill">Must</span> ' : '<span class="pill pill-tip">Tip</span> '}${esc(t)}</label></li>`).join('');
+    $('#checklist').innerHTML = o.check.map((t, i) => `<li><input type="checkbox" id="ck${i}"><label for="ck${i}">${esc(t)}</label></li>`).join('');
     $('#results').hidden = false;
   }
 
@@ -552,7 +479,7 @@
     if (!lastResult) generate();
     const o = lastResult; const h = getHist();
     const m0 = o.models[0];
-    const entry = { id: Date.now(), at: new Date().toISOString(), fav: !!fav, inp: o.inp, title: `${o.brand.name} · ${GOALS[o.inp.goal].label} · ${PLATFORMS[o.inp.platform].label}`, preview: o.per[m0].prompts[0].slice(0, 140), models: o.models.map((m) => MODELS[m].name).join(', ') };
+    const entry = { id: Date.now(), at: new Date().toISOString(), fav: !!fav, inp: o.inp, title: `${o.inp.project ? o.inp.project + ' · ' : ''}${GOALS[o.inp.goal].label} · ${o.plat.aspect}`, preview: o.per[m0].prompts[0].slice(0, 140), models: o.models.map((m) => MODELS[m].name).join(', ') };
     const dup = h.find((x) => JSON.stringify(x.inp) === JSON.stringify(entry.inp));
     if (dup) { if (fav) dup.fav = true; dup.at = entry.at; } else h.unshift(entry);
     h.sort((a, b) => (b.fav - a.fav) || (b.id - a.id));
@@ -561,7 +488,7 @@
   function renderHist() {
     const h = getHist();
     const box = $('#history');
-    if (!h.length) { box.innerHTML = '<p class="note">Nothing saved yet. Press <strong>Generate prompts</strong> to add a run to your history, or <strong>★ Save favourite</strong> to keep it at the top. History is stored only on this device.</p>'; return; }
+    if (!h.length) { box.innerHTML = '<p class="note">Nothing saved yet. <strong>Generate prompts</strong> adds a run to your history, and <strong>★ Save favourite</strong> keeps it at the top. Everything is stored only on this device.</p>'; return; }
     box.innerHTML = `<ul class="hist">${h.map((x) => `<li class="${x.fav ? 'fav' : ''}">
       <div class="hist-main"><strong>${x.fav ? '★ ' : ''}${esc(x.title)}</strong><span class="hist-meta">${new Date(x.at).toLocaleString()} · ${esc(x.models)} · ${x.inp.mode === 'i2v' ? 'I2V' : 'T2V'}</span><span class="hist-prev">${esc(x.preview)}…</span></div>
       <div class="hist-btns"><button type="button" class="btn btn-ghost btn-sm" data-load="${x.id}">Load</button><button type="button" class="btn btn-ghost btn-sm" data-fav="${x.id}" aria-pressed="${x.fav}">${x.fav ? 'Unstar' : 'Star'}</button><button type="button" class="btn btn-ghost btn-sm" data-del="${x.id}" aria-label="Delete ${esc(x.title)}">Delete</button></div></li>`).join('')}</ul>
@@ -575,18 +502,18 @@
     else if (t.id === 'clearHist') { setHist(getHist().filter((x) => x.fav)); renderHist(); }
   });
 
-  /* ---------- Brand defaults & custom fields ---------- */
-  let prevBrand = null;
-  function applyBrandDefaults(force) {
-    const b = BRANDS[F.brand.value]; const pb = prevBrand ? BRANDS[prevBrand] : null;
+  /* ---------- Goal examples ---------- */
+  let prevGoal = null;
+  function applyExample(force) {
+    const g = GOALS[F.goal.value]; const pg = prevGoal ? GOALS[prevGoal] : null;
     ['subject', 'action', 'scene'].forEach((k) => {
       const cur = F[k].value.trim();
-      if (force || F.brand.value !== 'custom' || !cur || (pb && cur === pb.defaults[k])) F[k].value = b.defaults[k];
+      if (force || !cur || (pg && cur === pg.ex[k])) F[k].value = g.ex[k];
     });
-    prevBrand = F.brand.value;
-    toggleCustom();
+    const applied = ['subject', 'action', 'scene'].every((k) => F[k].value.trim() === g.ex[k]);
+    if (applied && g.look) { F.style.value = g.look.style; F.light.value = g.look.light; F.mood.value = g.look.mood; }
+    prevGoal = F.goal.value;
   }
-  function toggleCustom() { $('#customFields').hidden = F.brand.value !== 'custom'; }
 
   function randomize() {
     const pick = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
@@ -599,23 +526,21 @@
   /* ---------- Init ---------- */
   function init() {
     bindForm();
-    fillSelect(F.brand, BRANDS, 'name');
     fillSelect(F.platform, PLATFORMS); fillSelect(F.goal, GOALS);
     F.length.innerHTML = LENGTHS.map((l) => `<option value="${l.v}">${esc(l.label)}</option>`).join('');
     fillSelect(F.style, STYLES); fillSelect(F.camera, CAMERAS); fillSelect(F.light, LIGHTS); fillSelect(F.mood, MOODS);
-    F.length.value = '25'; F.style.value = 'local'; F.light.value = 'daylight'; F.mood.value = 'friendly';
+    F.length.value = '20'; F.style.value = 'cinematic'; F.light.value = 'neon'; F.mood.value = 'mysterious';
     let last = null; try { last = JSON.parse(localStorage.getItem(LS_LAST) || 'null'); } catch (e) { last = null; }
-    if (last && BRANDS[last.brand]) { writeInputs(last); prevBrand = last.brand; } else { applyBrandDefaults(true); }
+    if (last && GOALS[last.goal]) { writeInputs(last); prevGoal = last.goal; } else { applyExample(true); }
 
-    F.brand.addEventListener('change', () => { applyBrandDefaults(false); generate(); });
-    F.platform.addEventListener('change', () => { F.length.value = String(PLATFORMS[F.platform.value].lenDefault); generate(); });
-    $('#form').addEventListener('input', (e) => { if (e.target === F.brand || e.target === F.platform) return; clearTimeout(init._t); init._t = setTimeout(generate, 250); });
-    $('#form').addEventListener('change', (e) => { if (e.target === F.brand || e.target === F.platform) return; generate(); });
+    F.goal.addEventListener('change', () => { applyExample(false); generate(); });
+    $('#form').addEventListener('input', (e) => { if (e.target === F.goal) return; clearTimeout(init._t); init._t = setTimeout(generate, 250); });
+    $('#form').addEventListener('change', (e) => { if (e.target === F.goal) return; generate(); });
     $('#form').addEventListener('submit', (e) => { e.preventDefault(); generate(); saveHistory(false); $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#results').focus({ preventScroll: true }); });
     $('#btnRandom').addEventListener('click', randomize);
-    $('#btnVariation').addEventListener('click', () => { variation++; generate(); toast(`Variation ${variation + 1}: new hook and camera picks`); });
+    $('#btnVariation').addEventListener('click', () => { variation++; generate(); toast(`Variation ${variation + 1}: new camera picks`); });
     $('#btnFav').addEventListener('click', () => saveHistory(true));
-    $('#btnReset').addEventListener('click', () => { applyBrandDefaults(true); generate(); });
+    $('#btnReset').addEventListener('click', () => { applyExample(true); generate(); });
     $('#btnCopyAllModels').addEventListener('click', async () => {
       if (!lastResult) return;
       const o = lastResult;
