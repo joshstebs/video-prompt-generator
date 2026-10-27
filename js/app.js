@@ -64,7 +64,7 @@
   let activeTab = 'wan';
 
   const F = {};
-  const FIELDS = ['project', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar', 'soundscape', 'music'];
+  const FIELDS = ['project', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar', 'soundscape', 'music', 'dialogue', 'h3Var', 'h3Res'];
   function bindForm() { FIELDS.forEach((id) => { F[id] = document.getElementById(id); }); }
   const radio = (name) => ($(`input[name="${name}"]:checked`) || {}).value;
   function fillSelect(sel, obj) { sel.innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join(''); }
@@ -237,8 +237,9 @@
     const visual = inp.mode === 'i2v'
       ? `Beginning from <Picture 1>, preserve the subject, clothing, objects, composition and lighting of the reference. The ${headNoun(v.subject)} ${joinSteps(v.steps)}. ${camText(camFor(inp, shot.beat, i), 'ltx', v.focus)}`
       : `${BEATS[shot.beat].size}, ${STYLES[inp.style].ltx}. ${cap(v.subject)} ${joinSteps(v.steps)} ${sceneClause(v.scene)}. ${camText(camFor(inp, shot.beat, i), 'ltx', v.focus)} ${LIGHTS[inp.light].ltx}.`;
-    const sound = /^(silence|silent|none|n\/a)$/i.test(inp.soundscape) ? 'N/A' : inp.soundscape || 'Low environmental ambience follows the setting, with subtle sounds synchronized to the visible movement. No speech.';
-    return anchor + `integrated_multimodal_description: [Shot 1] ${clean(visual)}\n\noverall_soundscape: ${sound}\n\nnon_diegetic_music: ${inp.music || 'N/A'}`;
+    const sound = /^(silence|silent|none|n\/a)$/i.test(inp.soundscape) ? 'N/A' : inp.soundscape || 'Low environmental ambience follows the setting, with subtle sounds synchronized to the visible movement. ' + (inp.dialogue ? '' : ' No speech.');
+    const speech = inp.dialogue && i === 0 ? ` The on-screen speaker with a clear, natural voice (S1) says: <d>[English] ${inp.dialogue}</d>` : '';
+    return anchor + `integrated_multimodal_description: [Shot 1] ${clean(visual)}${speech}\n\noverall_soundscape: ${sound}\n\nnon_diegetic_music: ${inp.music || 'N/A'}`;
   }
 
   function automaticInputs(raw) {
@@ -388,7 +389,7 @@
     const txt = `${inp.subject} ${inp.action} ${inp.scene}`.toLowerCase();
     if (/\b(logo|text|caption|title|subtitle|words?|letters|sign that says|reads|written)\b/.test(txt)) w.push('Video models render text and logos unreliably. Leave words out of the prompt and add titles or captions in your editor.');
     if (/\b(cut to|then cut|scene changes?|next scene|jump cut)\b/.test(txt)) w.push('One clip is one continuous shot. Put each cut in its own shot rather than inside one prompt.');
-    if (/\b(says|saying|speaks|sings the words|lip.?sync)\b/.test(txt)) w.push('Lip sync to exact words is unreliable in these models. Add dialogue or vocals in editing.');
+    if (inp.model !== 'h3' && /\b(says|saying|speaks|sings the words|lip.?sync)\b/.test(txt)) w.push('Lip sync to exact words is unreliable in these models. Add dialogue or vocals in editing.');
     return w;
   }
 
@@ -419,9 +420,10 @@
     const out = { inp, raw, plat, shots, models, per: {} };
     models.forEach((m) => {
       const fn = { wan: buildWan, ltx: buildLtx, hy: buildHy, h3: buildH3 }[m];
-      out.per[m] = { prompts: shots.map((s, i) => fn(s, inp, i)), neg: negFor(m, inp), settings: { wan: wanSettings, ltx: ltxSettings, h3: () => ({ rows: [['Workflow', inp.mode === 'i2v' ? 'H3 Base I2VA (image + audio-video)' : 'H3 Base T2VA (text to audio-video)'], ['Aspect / target edit', aspectOf(inp)], ['Duration', 'Render one clip per prompt; match your workflow duration to each planned shot.']], notes: ['Use the resolution, frame count, sampling and audio settings supplied by your installed H3 workflow. A shot timecode is an editing target, not a verified sampler preset.'], cli: null }), hy: hySettings }[m](inp) };
+      out.per[m] = { prompts: shots.map((s, i) => fn(s, inp, i)), neg: negFor(m, inp), settings: { wan: wanSettings, ltx: ltxSettings, h3: () => ({ rows: [['Version', inp.h3Var === 'full' ? 'H3 full pipeline with hosted regeneration' : 'H3 Base FL2VA'], ['Resolution target', inp.h3Res === '2k' ? '2K — requires separate hosted Regenerate-2K stage after Base generation' : '768p — Base output'], ['Frame rate / audio', '24 fps / 32 kHz stereo'], ['Workflow', inp.mode === 'i2v' ? 'H3 Base I2VA (image + audio-video)' : 'H3 Base T2VA (text to audio-video)'], ['Aspect / target edit', aspectOf(inp)], ['Duration', 'Render one clip per prompt; match your workflow duration to each planned shot.']], notes: ['Use the resolution, frame count, sampling and audio settings supplied by your installed H3 workflow. A shot timecode is an editing target, not a verified sampler preset.'], cli: null }), hy: hySettings }[m](inp) };
     });
     out.warn = warnings(inp);
+    if (models.includes('h3') && inp.h3Res === '2k' && inp.h3Var !== 'full') out.warn.push('H3 Base outputs 768p. Your 2K target requires a separate hosted Regenerate-2K stage; Base alone cannot produce it.');
     out.check = checklist(inp);
     lastResult = out;
     if (!models.includes(activeTab)) activeTab = models[0];
@@ -487,6 +489,8 @@
     const list = shots.map((s, i) => `${i + 1}. ${fmtT(s.start)}–${fmtT(s.end)} s  ${BEATS[s.beat].label}: ${BEATS[s.beat].job}`).join('\n');
     $('#editKit').innerHTML = `
       ${copyBlock(list, 'Shot list with timecodes')}
+      ${copyBlock(`Ambience / sound effects: ${inp.soundscape || 'Subtle environmental ambience and sounds synchronized to the visible movement.'}\nBackground music: ${inp.music || 'None.'}\nDialogue (first clip only): ${inp.dialogue || 'None.'}`, 'Audio brief — native in H3; add separately for other listed models')}
+
       ${inp.goal === 'social' ? copyBlock('[Optional 2–6 word text overlay for the first seconds]\n[Short caption for the post]', 'Optional text overlay and caption (add in your editor)') : ''}
       <p class="note"><strong>${esc(plat.label)}:</strong></p>
       <ul class="tips">${plat.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;

@@ -23,6 +23,15 @@ const assert = require('node:assert/strict');
  assert.match(out.per.h3.prompts[0],/overall_soundscape: N\/A/);assert.match(out.per.h3.prompts[0],/non_diegetic_music: slow piano/);
  await page.locator('button[type=submit]').click();
  await page.reload();out=await page.evaluate(()=>VPG.generate());assert.equal(out.raw.workflow,'auto');assert.equal(out.raw.subject,'a red fox');
+ await page.locator('#dialogue').fill('We finally made it.');
+ await page.locator('summary').click();
+ await page.locator('#h3Var').selectOption('full');await page.locator('#h3Res').selectOption('2k');
+ out=await page.evaluate(()=>VPG.generate());
+ assert.match(out.per.h3.prompts[0], /<d>\[English\] We finally made it\.<\/d>/);
+ assert.ok(out.per.h3.prompts.slice(1).every(p=>!p.includes('We finally made it.')));
+ assert.match(JSON.stringify(out.per.h3.settings.rows), /2K/);
+ await page.reload();out=await page.evaluate(()=>VPG.generate());assert.equal(out.inp.h3Res,'2k');assert.equal(out.inp.h3Var,'full');
+ assert.match(await page.locator('#editKit').innerText(), /We finally made it/);
  await page.locator('label[for=m-all]').click();
  for (const model of ['wan','ltx','hy','h3']) { await page.locator('#tab-'+model).click(); assert.equal(await page.locator('#panel-'+model).isVisible(),true); }
  await page.locator('label[for=workflow-manual]').click();assert.equal(await page.locator('#creativeControls').isVisible(),true);

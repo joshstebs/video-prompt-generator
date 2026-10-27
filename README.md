@@ -37,3 +37,4 @@ Choose Automatic, enter a subject and optionally an action and scene. Local crea
 
 With Playwright available, serve the app on port 8768 and run node tests/browser.cjs. Set TEST_URL to verify a deployed URL. Checks include H3 formats, automatic completion, preserved inputs, persistence, model tabs, copying and 390px layout. Uses installed Chrome.
 
+Audio prompts now provide ambience/effects, music and exact English dialogue. H3 receives native structured audio instructions (dialogue in the first clip only); other models receive a separate editing audio brief. H3 version and resolution controls distinguish Base FL2VA from the hosted regeneration pipeline; 2K requires Regenerate-2K.

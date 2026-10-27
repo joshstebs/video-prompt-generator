@@ -90,14 +90,17 @@
       <div class="field"><label for="mood">Mood</label><select id="mood"></select></div>
     </div>
 
-    <div class="field">
-      <label for="soundscape">MiniMax H3 soundscape <span class="hint">(optional)</span></label>
-      <input id="soundscape" type="text" placeholder="e.g. rain on pavement, soft footsteps; or silence">
-    </div>
-    <div class="field">
-      <label for="music">MiniMax H3 background music <span class="hint">(optional; defaults to none)</span></label>
-      <input id="music" type="text" placeholder="e.g. sparse piano at a slow tempo">
-    </div>
+    <fieldset class="field">
+      <legend>Audio prompts <span class="hint">(optional)</span></legend>
+      <p class="hint">MiniMax H3 includes these in its native audio-video prompt. For Wan 2.2, LTX-Video and HunyuanVideo versions listed here, use the separate audio brief in editing or your audio generator.</p>
+      <div class="field"><label for="soundscape">Ambience &amp; sound effects</label>
+        <input id="soundscape" type="text" placeholder="e.g. rain on pavement, footsteps; or silence"></div>
+      <div class="field"><label for="music">Background music</label>
+        <input id="music" type="text" placeholder="e.g. sparse piano at a slow tempo; defaults to none"></div>
+      <div class="field"><label for="dialogue">Dialogue <span class="hint">(exact words; optional)</span></label>
+        <textarea id="dialogue" rows="2" placeholder="e.g. We finally made it."></textarea></div>
+      <p class="hint">Dialogue uses one English-speaking on-screen subject. For a sequence, the line appears only in the first clip. Describe other sound cues in the ambience field.</p>
+    </fieldset>
     <details class="adv">
       <summary>Model versions &amp; resolution</summary>
       <div class="grid2">
@@ -109,7 +112,12 @@
           <select id="ltxVar"><option value="distilled">13B 0.9.8 distilled</option><option value="dev">13B 0.9.8 dev</option><option value="2b">2B 0.9.8 distilled</option></select></div>
         <div class="field"><label for="hyVar">HunyuanVideo version</label>
           <select id="hyVar"><option value="15-720">1.5 · 720p</option><option value="15-480">1.5 · 480p</option><option value="orig">Original 13B (+ I2V)</option></select></div>
+        <div class="field"><label for="h3Var">MiniMax H3 version</label>
+          <select id="h3Var"><option value="base">H3 Base FL2VA (text / first frame)</option><option value="full">H3 full pipeline (hosted regeneration)</option></select></div>
+        <div class="field"><label for="h3Res">MiniMax H3 resolution target</label>
+          <select id="h3Res"><option value="768">768p (Base)</option><option value="2k">2K (requires Regenerate-2K)</option></select></div>
       </div>
+      <p class="hint">H3 Base produces 768p video with native stereo audio at 24 fps. 2K requires the separate hosted Regenerate-2K stage; choosing a target here does not run that stage. Use your installed workflow for sampling settings.</p>
     </details>
 
     <div class="actions">
