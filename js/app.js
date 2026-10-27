@@ -14,6 +14,14 @@
 
   /* ---------- Model knowledge (see SOURCES in data.js) ---------- */
   const MODELS = {
+    h3: {
+      name: 'MiniMax H3', maker: 'MiniMax · native audio and video',
+      how: {
+        t2v: 'Three sections describe the visible action, ambient and physical sounds, and background music. Each prompt here renders one separate clip.',
+        i2v: 'Attach your starting image as Picture 1. The first-frame instruction anchors the clip; preserve the image appearance while describing motion and sound.'
+      },
+      src: ['h3Guide']
+    },
     wan: {
       name: 'Wan 2.2', maker: 'Alibaba · open weights',
       how: {
@@ -56,20 +64,20 @@
   let activeTab = 'wan';
 
   const F = {};
-  const FIELDS = ['project', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar'];
+  const FIELDS = ['project', 'platform', 'goal', 'length', 'shots', 'subject', 'action', 'scene', 'style', 'camera', 'light', 'mood', 'wanVar', 'wanRes', 'ltxVar', 'hyVar', 'soundscape', 'music'];
   function bindForm() { FIELDS.forEach((id) => { F[id] = document.getElementById(id); }); }
   const radio = (name) => ($(`input[name="${name}"]:checked`) || {}).value;
   function fillSelect(sel, obj) { sel.innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join(''); }
 
   function readInputs() {
-    const o = { model: radio('model'), mode: radio('mode'), variation };
+    const o = { model: radio('model'), mode: radio('mode'), workflow: radio('workflow'), variation };
     FIELDS.forEach((k) => { o[k] = F[k].value.trim(); });
     o.length = +o.length;
     return o;
   }
   function writeInputs(s) {
     FIELDS.forEach((k) => { if (s[k] !== undefined && F[k] && (F[k].tagName !== 'SELECT' || $(`option[value="${s[k]}"]`, F[k]))) F[k].value = s[k]; });
-    ['model', 'mode'].forEach((n) => { const r = $(`input[name="${n}"][value="${s[n]}"]`); if (r) r.checked = true; });
+    ['model', 'mode', 'workflow'].forEach((n) => { const r = $(`input[name="${n}"][value="${s[n]}"]`); if (r) r.checked = true; });
     variation = s.variation || 0;
   }
 
@@ -222,6 +230,47 @@
     return clean(p);
   }
 
+  function buildH3(shot, inp, i) {
+    const v = shot.vis;
+    const anchor = inp.mode === 'i2v'
+      ? 'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n' : '';
+    const visual = inp.mode === 'i2v'
+      ? `Beginning from <Picture 1>, preserve the subject, clothing, objects, composition and lighting of the reference. The ${headNoun(v.subject)} ${joinSteps(v.steps)}. ${camText(camFor(inp, shot.beat, i), 'ltx', v.focus)}`
+      : `${BEATS[shot.beat].size}, ${STYLES[inp.style].ltx}. ${cap(v.subject)} ${joinSteps(v.steps)} ${sceneClause(v.scene)}. ${camText(camFor(inp, shot.beat, i), 'ltx', v.focus)} ${LIGHTS[inp.light].ltx}.`;
+    const sound = /^(silence|silent|none|n\/a)$/i.test(inp.soundscape) ? 'N/A' : inp.soundscape || 'Low environmental ambience follows the setting, with subtle sounds synchronized to the visible movement. No speech.';
+    return anchor + `integrated_multimodal_description: [Shot 1] ${clean(visual)}\n\noverall_soundscape: ${sound}\n\nnon_diegetic_music: ${inp.music || 'N/A'}`;
+  }
+
+  function automaticInputs(raw) {
+    if (raw.workflow !== 'auto') return raw;
+    const inp = { ...raw };
+    const goal = GOALS[inp.goal];
+    const text = `${inp.subject} ${inp.action} ${inp.scene}`.toLowerCase();
+    const fast = /\b(run|runs|running|sprint|sprints|race|racing|dance|dancing|chase)\b/.test(text);
+    const action = fast ? 'moves swiftly through the scene, then slows to a clear final pose'
+      : looksPerson(inp.subject) ? 'pauses to take in the surroundings, then turns toward a detail just out of frame'
+      : /\b(fox|dog|cat|wolf|bird|deer|animal)\b/.test(text) ? 'moves through the scene, then pauses and looks toward the camera'
+      : 'is revealed gradually as the camera moves closer, then settles into a still final composition';
+    inp.subject = inp.subject || goal.ex.subject;
+    inp.action = inp.action || action;
+    inp.scene = inp.scene || (/\b(space|astronaut|planet|starship)\b/.test(text) ? 'on a rocky alien plain beneath a star-filled sky'
+      : /\b(fox|wolf|deer|forest|woodland)\b/.test(text) ? 'in a quiet woodland clearing'
+      : /\b(coffee|cup|food|bread|cake)\b/.test(text) ? 'on a wooden table beside a window'
+      : 'in a simple setting with an uncluttered background');
+    inp.style = /\banime\b/.test(text) ? 'anime' : /\b(animation|animated|3d)\b/.test(text) ? 'animated' : goal.look.style;
+    inp.light = /\b(neon|city at night)\b/.test(text) ? 'neon' : /\b(night|moon|stars|star-filled)\b/.test(inp.scene.toLowerCase()) ? 'moon'
+      : /\b(sunset|golden)\b/.test(text) ? 'golden' : /\b(dawn|sunrise)\b/.test(text) ? 'dawn' : 'daylight';
+    inp.mood = fast ? 'energetic' : goal.look.mood;
+    inp.camera = 'auto';
+    return inp;
+  }
+
+  function syncWorkflow() {
+    const auto = radio('workflow') === 'auto';
+    $('#creativeControls').hidden = auto;
+    $('#autoHelp').hidden = !auto;
+  }
+
   /* ---------- Settings ---------- */
   function aspectOf(inp) { return PLATFORMS[inp.platform].aspect; }
   function wanSettings(inp) {
@@ -311,6 +360,8 @@
   }
 
   function negFor(model, inp) {
+    if (model === 'h3') return { blocks: [{ label: 'Negative prompt', text: '' }], note: 'No negative prompt is prescribed here. Use the defaults in your H3 checkpoint workflow.' };
+
     if (model === 'wan') return {
       blocks: [
         { label: 'Official default (Chinese, as shipped in Wan’s code)', text: NEG.wanZh },
@@ -359,21 +410,23 @@
 
   /* ---------- Generate ---------- */
   function generate() {
-    const inp = readInputs();
+    const raw = readInputs();
+    syncWorkflow();
+    const inp = automaticInputs(raw);
     const plat = PLATFORMS[inp.platform];
     const shots = planShots(inp);
-    const models = inp.model === 'all' ? ['wan', 'ltx', 'hy'] : [inp.model];
-    const out = { inp, plat, shots, models, per: {} };
+    const models = inp.model === 'all' ? ['wan', 'ltx', 'hy', 'h3'] : [inp.model];
+    const out = { inp, raw, plat, shots, models, per: {} };
     models.forEach((m) => {
-      const fn = { wan: buildWan, ltx: buildLtx, hy: buildHy }[m];
-      out.per[m] = { prompts: shots.map((s, i) => fn(s, inp, i)), neg: negFor(m, inp), settings: { wan: wanSettings, ltx: ltxSettings, hy: hySettings }[m](inp) };
+      const fn = { wan: buildWan, ltx: buildLtx, hy: buildHy, h3: buildH3 }[m];
+      out.per[m] = { prompts: shots.map((s, i) => fn(s, inp, i)), neg: negFor(m, inp), settings: { wan: wanSettings, ltx: ltxSettings, h3: () => ({ rows: [['Workflow', inp.mode === 'i2v' ? 'H3 Base I2VA (image + audio-video)' : 'H3 Base T2VA (text to audio-video)'], ['Aspect / target edit', aspectOf(inp)], ['Duration', 'Render one clip per prompt; match your workflow duration to each planned shot.']], notes: ['Use the resolution, frame count, sampling and audio settings supplied by your installed H3 workflow. A shot timecode is an editing target, not a verified sampler preset.'], cli: null }), hy: hySettings }[m](inp) };
     });
     out.warn = warnings(inp);
     out.check = checklist(inp);
     lastResult = out;
     if (!models.includes(activeTab)) activeTab = models[0];
     render(out);
-    try { localStorage.setItem(LS_LAST, JSON.stringify(inp)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(LS_LAST, JSON.stringify(raw)); } catch (e) { /* ignore */ }
     return out;
   }
 
@@ -389,7 +442,9 @@
     copyId = 0;
     const { inp, plat, shots, models } = o;
     const modeLbl = inp.mode === 'i2v' ? 'Image-to-video' : 'Text-to-video';
-    $('#summary').innerHTML = `${inp.project ? `<span>${esc(inp.project)}</span>` : ''}<span>${esc(GOALS[inp.goal].label)}</span><span>${esc(plat.aspect)}</span><span>${inp.length} s · ${shots.length} shot${shots.length > 1 ? 's' : ''}</span><span>${modeLbl}</span>`;
+    $('#summary').innerHTML = `${inp.project ? `<span>${esc(inp.project)}</span>` : ''}<span>${esc(GOALS[inp.goal].label)}</span><span>${esc(plat.aspect)}</span><span>${inp.length} s · ${shots.length} shot${shots.length > 1 ? 's' : ''}</span><span>${modeLbl}</span>${inp.workflow === 'auto' ? '<span>Automatic · local creative rules</span>' : ''}`;
+    $('#automaticPlan').hidden = inp.workflow !== 'auto';
+    $('#automaticPlan').textContent = inp.workflow === 'auto' ? `Creative plan: ${inp.subject}. Action: ${inp.action}. Setting: ${inp.scene}. Look: ${STYLES[inp.style].label}; ${LIGHTS[inp.light].label}; ${MOODS[inp.mood].label}. Camera: chosen per shot.` : '';
     $('#warnings').innerHTML = o.warn.length ? `<h3 class="h-sm">Heads-up</h3><ul>${o.warn.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
     $('#warnings').hidden = !o.warn.length;
 
@@ -402,13 +457,13 @@
       const shotHtml = shots.map((s, i) => {
         const p = r.prompts[i]; const wc = words(p);
         const limit = m === 'wan' ? (inp.mode === 'i2v' ? [0, 100] : [60, 200]) : m === 'ltx' ? [0, 200] : [0, inp.mode === 'i2v' ? 80 : 200];
-        const ok = wc <= limit[1] && wc >= limit[0];
+        const ok = m === 'h3' || (wc <= limit[1] && wc >= limit[0]);
         return `<article class="shot">
           <header class="shot-h"><span class="shot-n">Shot ${i + 1}</span><span class="shot-role">${esc(BEATS[s.beat].label)}</span><span class="shot-t">${fmtT(s.start)}–${fmtT(s.end)} s</span></header>
           <p class="shot-job">${esc(BEATS[s.beat].job)}</p>
           ${inp.mode === 'i2v' ? `<p class="shot-src"><strong>Start image:</strong> ${esc(s.vis.src)}</p>` : ''}
           ${copyBlock(p, `${M.name} prompt, shot ${i + 1}`)}
-          <p class="meta ${ok ? '' : 'meta-warn'}">${wc} words ${ok ? '✓' : '— outside the guide’s range'} (guide: ${limit[0] ? limit[0] + '–' : '≤ '}${limit[1]}${m === 'hy' && inp.mode === 'i2v' ? ', “concise”' : ''})</p>
+          <p class="meta ${ok ? '' : 'meta-warn'}">${wc} words ${m === 'h3' ? '(structured audiovisual prompt)' : `${ok ? '✓' : '— outside the guide’s range'} (guide: ${limit[0] ? limit[0] + '–' : '≤ '}${limit[1]}${m === 'hy' && inp.mode === 'i2v' ? ', “concise”' : ''})`}</p>
         </article>`;
       }).join('');
       const all = shots.map((s, i) => `Shot ${i + 1} — ${BEATS[s.beat].label} (${fmtT(s.start)}–${fmtT(s.end)} s)\n${r.prompts[i]}`).join('\n\n');
@@ -420,12 +475,12 @@
         <pre class="sr-only" id="all-${m}">${esc(all)}</pre>
         ${shotHtml}
         <h4 class="h-sm">Negative prompt</h4>
-        ${r.neg.blocks.map((b) => copyBlock(b.text, b.label, 'neg')).join('')}
+        ${r.neg.blocks.filter((b) => b.text).map((b) => copyBlock(b.text, b.label, 'neg')).join('')}
         <p class="note">${esc(r.neg.note)}</p>
         <h4 class="h-sm">Recommended settings</h4>
         <dl class="settings">${set.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         ${set.notes.map((n) => `<p class="note">${esc(n)}</p>`).join('')}
-        ${copyBlock(set.cli + shq(r.prompts[0]), 'Command line (official repo, shot 1)', 'cli')}
+        ${set.cli ? copyBlock(set.cli + shq(r.prompts[0]), 'Command line (official repo, shot 1)', 'cli') : ''}
       </section>`;
     }).join('');
 
@@ -479,7 +534,7 @@
     if (!lastResult) generate();
     const o = lastResult; const h = getHist();
     const m0 = o.models[0];
-    const entry = { id: Date.now(), at: new Date().toISOString(), fav: !!fav, inp: o.inp, title: `${o.inp.project ? o.inp.project + ' · ' : ''}${GOALS[o.inp.goal].label} · ${o.plat.aspect}`, preview: o.per[m0].prompts[0].slice(0, 140), models: o.models.map((m) => MODELS[m].name).join(', ') };
+    const entry = { id: Date.now(), at: new Date().toISOString(), fav: !!fav, inp: o.raw, title: `${o.inp.project ? o.inp.project + ' · ' : ''}${GOALS[o.inp.goal].label} · ${o.plat.aspect}`, preview: o.per[m0].prompts[0].slice(0, 140), models: o.models.map((m) => MODELS[m].name).join(', ') };
     const dup = h.find((x) => JSON.stringify(x.inp) === JSON.stringify(entry.inp));
     if (dup) { if (fav) dup.fav = true; dup.at = entry.at; } else h.unshift(entry);
     h.sort((a, b) => (b.fav - a.fav) || (b.id - a.id));
@@ -533,7 +588,14 @@
     let last = null; try { last = JSON.parse(localStorage.getItem(LS_LAST) || 'null'); } catch (e) { last = null; }
     if (last && GOALS[last.goal]) { writeInputs(last); prevGoal = last.goal; } else { applyExample(true); }
 
-    F.goal.addEventListener('change', () => { applyExample(false); generate(); });
+    F.goal.addEventListener('change', () => { if (radio('workflow') !== 'auto') applyExample(false); generate(); });
+    $$('input[name="workflow"]').forEach((el) => el.addEventListener('change', () => {
+      if (radio('workflow') === 'auto') {
+        const ex = GOALS[F.goal.value].ex;
+        ['subject', 'action', 'scene'].forEach((k) => { if (F[k].value.trim() === ex[k]) F[k].value = ''; });
+      }
+      generate();
+    }));
     $('#form').addEventListener('input', (e) => { if (e.target === F.goal) return; clearTimeout(init._t); init._t = setTimeout(generate, 250); });
     $('#form').addEventListener('change', (e) => { if (e.target === F.goal) return; generate(); });
     $('#form').addEventListener('submit', (e) => { e.preventDefault(); generate(); saveHistory(false); $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#results').focus({ preventScroll: true }); });
@@ -550,6 +612,6 @@
     generate(); renderHist();
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  window.VPG = { generate, readInputs, MODELS };
+  window.VPG = { generate, readInputs, MODELS, automaticInputs };
   document.addEventListener('DOMContentLoaded', init);
 })();

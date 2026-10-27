@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Video Prompt Generator</title>
-<meta name="description" content="Free, offline-capable prompt generator for Wan 2.2, LTX-Video and HunyuanVideo. Shot lists, negative prompts and recommended settings for personal creative video projects.">
+<meta name="description" content="Free, offline-capable prompt generator for Wan 2.2, LTX-Video, HunyuanVideo and MiniMax H3. Shot lists, negative prompts and recommended settings for personal creative video projects.">
 <meta name="theme-color" content="#1e2430">
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -21,7 +21,7 @@
     </div>
     <nav class="head-nav" aria-label="Page sections"><a href="#results">Prompts</a><a href="#historyBox">Saved</a><a href="#about">About &amp; sources</a></nav>
   </div>
-  <div class="wrap"><p class="lede">Shot-by-shot prompts for <strong>Wan 2.2</strong>, <strong>LTX-Video</strong> and <strong>HunyuanVideo</strong>, each written the way that model prefers. Free, no keys, and works offline once loaded.</p></div>
+  <div class="wrap"><p class="lede">Shot-by-shot prompts for <strong>Wan 2.2</strong>, <strong>LTX-Video</strong>, <strong>HunyuanVideo</strong> and <strong>MiniMax H3</strong>, each written the way that model prefers. Free, no keys, and works offline once loaded.</p></div>
 </header>
 
 <main id="main" class="wrap layout">
@@ -35,11 +35,12 @@
 
     <fieldset class="field">
       <legend>Video model</legend>
-      <div class="seg seg-4">
-        <input type="radio" name="model" id="m-all" value="all" checked><label for="m-all">All three</label>
+      <div class="seg model-options">
+        <input type="radio" name="model" id="m-all" value="all" checked><label for="m-all">All four</label>
         <input type="radio" name="model" id="m-wan" value="wan"><label for="m-wan">Wan 2.2</label>
         <input type="radio" name="model" id="m-ltx" value="ltx"><label for="m-ltx">LTX-Video</label>
         <input type="radio" name="model" id="m-hy" value="hy"><label for="m-hy">Hunyuan&shy;Video</label>
+        <input type="radio" name="model" id="m-h3" value="h3"><label for="m-h3">MiniMax H3</label>
       </div>
     </fieldset>
 
@@ -49,6 +50,15 @@
         <input type="radio" name="mode" id="mode-i2v" value="i2v"><label for="mode-i2v">Image-to-video <small>(start from your own image)</small></label>
         <input type="radio" name="mode" id="mode-t2v" value="t2v" checked><label for="mode-t2v">Text-to-video</label>
       </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Prompt generator</legend>
+      <div class="seg seg-2">
+        <input type="radio" name="workflow" id="workflow-auto" value="auto"><label for="workflow-auto">Automatic</label>
+        <input type="radio" name="workflow" id="workflow-manual" value="manual" checked><label for="workflow-manual">Manual controls</label>
+      </div>
+      <p class="hint" id="autoHelp" hidden>Give a subject and any details you know below. The generator fills missing action and setting, chooses the look and camera, and builds every shot automatically as you type. Uses local creative rules; no AI service or video rendering.</p>
     </fieldset>
 
     <div class="grid2">
@@ -73,13 +83,21 @@
     </div>
     <p class="hint small">Each goal starts with an example. Replace it with your own idea; every shot is built from these three fields. <button type="button" id="btnReset" class="linkbtn">Restore the example</button></p>
 
-    <div class="grid2">
+    <div class="grid2" id="creativeControls">
       <div class="field"><label for="style">Style</label><select id="style"></select></div>
       <div class="field"><label for="camera">Camera move</label><select id="camera"></select></div>
       <div class="field"><label for="light">Lighting</label><select id="light"></select></div>
       <div class="field"><label for="mood">Mood</label><select id="mood"></select></div>
     </div>
 
+    <div class="field">
+      <label for="soundscape">MiniMax H3 soundscape <span class="hint">(optional)</span></label>
+      <input id="soundscape" type="text" placeholder="e.g. rain on pavement, soft footsteps; or silence">
+    </div>
+    <div class="field">
+      <label for="music">MiniMax H3 background music <span class="hint">(optional; defaults to none)</span></label>
+      <input id="music" type="text" placeholder="e.g. sparse piano at a slow tempo">
+    </div>
     <details class="adv">
       <summary>Model versions &amp; resolution</summary>
       <div class="grid2">
@@ -109,6 +127,7 @@
         <button type="button" id="btnCopyAllModels" class="btn btn-ghost btn-sm">Copy everything</button>
       </div>
       <p id="summary" class="summary"></p>
+      <p id="automaticPlan" class="note" hidden></p>
       <div id="warnings" class="warn" role="status" hidden></div>
       <div id="modelTabs" class="tabs" role="tablist" aria-label="Video model"></div>
       <div id="modelPanels"></div>
@@ -162,6 +181,8 @@
     <li>HunyuanVideo 1.5 advertises in-video text rendering (text in double quotes). This tool still keeps text out of prompts, because exact spelling is not guaranteed.</li>
   </ul>
 
+  <h3 id="about-h3" class="h-sm">MiniMax H3</h3>
+  <p>H3 prompts use integrated_multimodal_description, overall_soundscape and non_diegetic_music. Each generated clip is a separate continuous shot, with its own local [Shot 1]. Image-to-video includes a first-frame alignment instruction for Picture 1. Attach your actual starting image in your H3 workflow. Music defaults to N/A; ambient sound is suggested unless you request silence. No H3 negative prompt or sampler settings are assumed: use your checkpoint’s workflow. <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md">Official H3 Base prompt guide</a> (checked 26 Oct 2026).</p>
   <h3 class="h-sm">General tips</h3>
   <ul>
     <li>Models render on-screen text, logos and exact lip sync unreliably, so add those in editing.</li>

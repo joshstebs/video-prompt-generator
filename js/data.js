@@ -2,6 +2,7 @@
 'use strict';
 
 const SOURCES = {
+  h3Guide: { label: 'MiniMax H3 official Base prompt guide', url: 'https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md' },
   wanReadme: { label: 'Wan2.2 GitHub README', url: 'https://github.com/Wan-Video/Wan2.2' },
   wanConfigs: { label: 'Wan2.2 configs (shared_config.py, wan_t2v_A14B.py, wan_i2v_A14B.py, wan_ti2v_5B.py)', url: 'https://github.com/Wan-Video/Wan2.2/tree/main/wan/configs' },
   wanSys: { label: 'Wan2.2 prompt-extension system prompts (wan/utils/system_prompt.py)', url: 'https://github.com/Wan-Video/Wan2.2/blob/main/wan/utils/system_prompt.py' },
